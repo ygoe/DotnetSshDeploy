@@ -20,8 +20,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SSH.NET" Version="2020.0.2" />
-    <PackageReference Include="Unclassified.NetRevisionTask" Version="0.4.0" PrivateAssets="all" />
+    <PackageReference Include="SSH.NET" Version="2024.2.0" />
+    <PackageReference Include="SshNet.Agent" Version="2024.2.0.1" />
+    <PackageReference Include="Unclassified.NetRevisionTask" Version="0.4.3" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>

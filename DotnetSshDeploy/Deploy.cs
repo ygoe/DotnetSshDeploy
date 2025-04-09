@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using fastJSON;
 using Renci.SshNet;
+using SshNet.Agent;
 
 namespace DotnetSshDeploy
 {
@@ -421,6 +422,19 @@ namespace DotnetSshDeploy
 					}
 				}
 			}
+
+			if (string.IsNullOrWhiteSpace(activeProfile.Password) &&
+				string.IsNullOrWhiteSpace(activeProfile.KeyFileName))
+			{
+				var agent = new SshAgent();
+				var keys = agent.RequestIdentities();
+				if (verboseMode)
+					ConsoleOutput($"- Using {keys.Length} keys from SSH agent");
+				if (keys.Length == 0)
+					ConsoleOutput($"- No password or key file specified and found no keys in SSH agent, probably cannot authenticate");
+				authMethods.Add(new PrivateKeyAuthenticationMethod(activeProfile.UserName, keys));
+			}
+
 			connectionInfo = new ConnectionInfo(activeProfile.HostName, port, activeProfile.UserName, authMethods.ToArray());
 		}
 
@@ -929,12 +943,12 @@ namespace DotnetSshDeploy
 					if (verboseMode)
 						ConsoleOutput("$ " + commandText);
 					var command = client.RunCommand(commandText);
-					if (command.ExitStatus != 0 || verboseMode)
+					if (command.ExitStatus == null || command.ExitStatus != 0 || verboseMode)
 					{
 						Console.Error.Write(command.Result);
 						Console.Error.Write(command.Error);
 					}
-					if (command.ExitStatus != 0)
+					if (command.ExitStatus == null || command.ExitStatus != 0)
 					{
 						if (throwOnError)
 							throw new AppException($"{capitalisedName} command failed: {commandText}");
