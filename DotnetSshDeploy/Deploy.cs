@@ -11,9 +11,12 @@ namespace DotnetSshDeploy
 	{
 		#region Private data
 
+		private const string EncryptedPasswordPrefix = "$$crypt$$";
+
 		private bool quietMode;
 		private bool hideProgressMode;
 		private bool verboseMode;
+		private bool encryptPasswordMode;
 		private bool singleThread;
 		private string configFileName = "";
 		private string? profileName;
@@ -81,6 +84,8 @@ namespace DotnetSshDeploy
 			LoadProfile();
 			if (activeProfile == null)
 				throw new AppException("No profile specified and no default or single profile available.");
+			if (encryptPasswordMode)
+				return HandleEncryptPassword();
 			if (!quietMode)
 				ConsoleOutput($"Deploying to {activeProfile.UserName}@{activeProfile.HostName}:{activeProfile.RemotePath}");
 
@@ -142,6 +147,9 @@ namespace DotnetSshDeploy
 					{
 						case "c":
 							nextArgHandler = x => configFileName = x;
+							break;
+						case "e":
+							encryptPasswordMode = true;
 							break;
 						case "p":
 							hideProgressMode = true;
@@ -324,6 +332,51 @@ namespace DotnetSshDeploy
 			return true;
 		}
 
+		private int HandleEncryptPassword()
+		{
+			if (!OperatingSystem.IsWindows())
+				throw new AppException("Encrypted passwords are only supported on Windows.");
+
+			Console.Write("Password [" + (!string.IsNullOrEmpty(activeProfile!.Password) ? "****" : "") + "] (space to delete): ");
+			string input = ReadLineMasked();
+			Console.WriteLine();
+			if (input == " ")
+				activeProfile.Password = null;
+			else if (input != "")
+				activeProfile.Password = EncryptedPasswordPrefix + CryptoHelper.EncryptWindows(input);
+			else
+				return 0;   // Keep unchanged
+			SaveProfile(throwOnError: true);
+			return 0;
+		}
+
+		private static string ReadLineMasked()
+		{
+			string input = "";
+			while (true)
+			{
+				var keyInfo = Console.ReadKey(true);
+				if (keyInfo.Key == ConsoleKey.Enter)
+				{
+					break;
+				}
+				else if (keyInfo.Key == ConsoleKey.Backspace)
+				{
+					if (input.Length > 0)
+					{
+						input = input[..^1];
+						Console.Write("\b \b");
+					}
+				}
+				else if (keyInfo.KeyChar != 0)
+				{
+					input += keyInfo.KeyChar;
+					Console.Write("*");
+				}
+			}
+			return input;
+		}
+
 		#endregion Configuration file methods
 
 		#region Connection methods
@@ -335,6 +388,19 @@ namespace DotnetSshDeploy
 			if (!string.IsNullOrWhiteSpace(activeProfile.Password))
 			{
 				string password = activeProfile.Password;
+				if (password.StartsWith(EncryptedPasswordPrefix, StringComparison.Ordinal))
+				{
+					if (!OperatingSystem.IsWindows())
+						throw new AppException("Encrypted passwords are only supported on Windows.");
+					try
+					{
+						password = CryptoHelper.DecryptWindows(password[EncryptedPasswordPrefix.Length..]);
+					}
+					catch (Exception ex) when (ex is FormatException or System.Security.Cryptography.CryptographicException)
+					{
+						throw new AppException($"Error decrypting the password, maybe it was encrypted by another user or on another computer: {ex.Message}", ex);
+					}
+				}
 				authMethods.Add(new PasswordAuthenticationMethod(activeProfile.UserName, password));
 			}
 			if (!string.IsNullOrWhiteSpace(activeProfile.KeyFileName))

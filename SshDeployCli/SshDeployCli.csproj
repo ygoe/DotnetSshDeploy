@@ -20,10 +20,12 @@
   <ItemGroup>
     <PackageReference Include="SSH.NET" Version="2026.0.1" />
     <PackageReference Include="SshNet.Agent" Version="2026.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     <PackageReference Include="Unclassified.NetRevisionTask" Version="0.4.5" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\DotnetSshDeploy\CryptoHelper.cs" Link="CryptoHelper.cs" />
     <Compile Include="..\DotnetSshDeploy\Deploy.cs" Link="Deploy.cs" />
   </ItemGroup>
 

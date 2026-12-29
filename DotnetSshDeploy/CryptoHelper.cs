@@ -1,9 +1,10 @@
-﻿using System;
+﻿using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace SshDeploy
+namespace DotnetSshDeploy
 {
+	[SupportedOSPlatform("windows")]
 	internal static class CryptoHelper
 	{
 		/// <summary>
