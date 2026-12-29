@@ -17,7 +17,7 @@ Deploys websites and applications to SSH servers through the dotnet CLI command 
 
 ### dotnet local tool
 
-Install the NuGet package **Unclassified.DotnetSshDeploy** to your project directory. Then you can run it from the project directory to deploy your web application. This requires the [.NET 6 runtime](https://dotnet.microsoft.com/download) to be installed.
+Install the NuGet package **Unclassified.DotnetSshDeploy** to your project directory. Then you can run it from the project directory to deploy your web application. This requires the [.NET 10 runtime](https://dotnet.microsoft.com/download) or a newer version to be installed.
 
 Installation:
 
@@ -35,7 +35,7 @@ If you have multiple target environments to deploy to, you can select one of the
 
 ### dotnet global tool
 
-Install the NuGet package **Unclassified.DotnetSshDeploy** as a global tool. Then you can run it from all directories to deploy your web application. This requires the [.NET 6 runtime](https://dotnet.microsoft.com/download) to be installed.
+Install the NuGet package **Unclassified.DotnetSshDeploy** as a global tool. Then you can run it from all directories to deploy your web application. This requires the [.NET 10 runtime](https://dotnet.microsoft.com/download) or a newer version to be installed.
 
 Installation:
 
@@ -49,7 +49,7 @@ Command invocation:
 
 ### standalone
 
-To use this tool in other environments than dotnet projects, use the separate standalone console application. It’s a single executable that depends on the .NET Framework 4.8 or later. You can place this program file somewhere in your %PATH% so you can quickly run it from all your web projects. But you can simply save it in your project directory as well. It is invoked similarly and accepts all the same command line options:
+To use this tool in other environments than dotnet projects, use the separate standalone console application. It’s a single executable file for Windows (x64) that needs no .NET runtime or other files. Windows 11 on ARM can run it through its x64 emulation. You can place this program file somewhere in your %PATH% so you can quickly run it from all your web projects. But you can simply save it in your project directory as well. It is invoked similarly and accepts all the same command line options:
 
     ssh-deploy
 
@@ -78,7 +78,7 @@ The JSON structure looks like this:
       "userName": "appuser",
       "keyFileName": "sshDeploy.key",
       "keyFilePassphrase": "keypassphrase",
-      "localPath": "../bin/Release/netcoreapp3.1/publish",
+      "localPath": "../bin/Release/net10.0/publish",
       "remotePath": "app",
       "ignoredLocalFiles": [
         "appsettings.Development.json"
@@ -113,13 +113,13 @@ SSH connection and login data. The port defaults to 22.
 
 #### `password` <small>*(optional)*</small>
 
-The plain password for SSH login.
+The password for SSH login. This is either the plain password or, on Windows, an encrypted password that was stored with the `-e` command line option.
 
 #### `keyFileName` <small>*(optional)*</small>, `keyFilePassphrase` <small>*(optional)*</small>
 
-The name of the key file and, if required, its passphrase for SSH login. Key files must be in PEM format. PuTTY or OPENSSH files are not supported. The file name can contain environment variables in Windows syntax like “%userprofile%/deploy.key”. Non-rooted file names are evaluated relative to the config file directory. Directory separators can be backslash (`\`) or forward slash (`/`), but the forward slash is more convenient in JSON files.
+The name of the key file and, if required, its passphrase for SSH login. Key files can be in OpenSSH or PEM format. The file name can contain environment variables in Windows syntax like “%userprofile%/deploy.key”. Non-rooted file names are evaluated relative to the config file directory. Directory separators can be backslash (`\`) or forward slash (`/`), but the forward slash is more convenient in JSON files.
 
-Either a password or a key file must be specified.
+If neither a password nor a key file is specified, the keys from a running SSH agent are used. On Windows, these are the OpenSSH agent and PuTTY’s Pageant. Agents that are not running are skipped. Use the `-v` command line option to see what keys were found.
 
 #### `localPath`
 
@@ -163,7 +163,7 @@ Specifies the configuration file to use. See above for default locations if unsp
 
 #### `-e`
 
-Asks for the SSH login password and stores it in encrypted form into the profile. (This is only supported on Windows with the standalone tool.)
+Asks for the SSH login password and stores it in encrypted form into the profile. It can only be decrypted by the same user on the same computer. (This is only supported on Windows.)
 
 #### `-p`
 
@@ -193,13 +193,19 @@ You can build this solution in Visual Studio or by running the command:
 
 ### Requirements
 
-Visual Studio 2022 or later with .NET 6.0 support is required to build this solution.
+The .NET 10 SDK or later is required to build this solution.
 
-The standalone project embeds a gzip-compressed copy of the SSH.NET DLL file. This file is created before building by calling `7za`, a standalone console version of the popular 7-Zip compression application. So make sure that `7za` is available in your %PATH%. You can [download it](https://7-zip.org/download.html) with the “7-Zip Extra” archive. This compression is performed by the prebuild.cmd file.
+The standalone program is compiled to native code. This needs the workload “Desktop development with C++” in Visual Studio 2022 or later. If the optional component “C++ ARM64 build tools” is also installed, a native program for Windows on ARM is built as well.
 
-### Troubleshooting
+The results are placed in the `release` directory: the NuGet package, the standalone program for each platform, and its debug symbols in a separate directory.
 
-If the build fails with an error message like “invalid parameter”, make sure there are not multiple SSH.NET directories in the packages directory. Only the currently used version must exist there. 7za cannot guess which version to pack.
+## Changes in version 2.0
+
+* The dotnet tool requires .NET 10 or later
+* The standalone program is a native executable and no longer needs the .NET Framework
+* Added support for keys from Pageant; SSH agents that are not running are skipped
+* Encrypted passwords (`-e`) are also supported in the dotnet tool on Windows
+* Updated SSH.NET, which fixes known vulnerabilities
 
 ## License
 
