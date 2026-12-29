@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="..\packages\Unclassified.NetRevisionTask.0.4.3\build\Unclassified.NetRevisionTask.props" Condition="Exists('..\packages\Unclassified.NetRevisionTask.0.4.3\build\Unclassified.NetRevisionTask.props')" />
+  <Import Project="..\packages\Unclassified.NetRevisionTask.0.4.4\build\Unclassified.NetRevisionTask.props" Condition="Exists('..\packages\Unclassified.NetRevisionTask.0.4.4\build\Unclassified.NetRevisionTask.props')" />
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -113,6 +113,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
+    <EmbeddedResource Include="Microsoft.Bcl.AsyncInterfaces.dll.gz" />
     <EmbeddedResource Include="Renci.SshNet.dll.gz" />
     <None Include="packages.config" />
   </ItemGroup>
@@ -125,9 +126,9 @@
       <ErrorText>Dieses Projekt verweist auf mindestens ein NuGet-Paket, das auf diesem Computer fehlt. Verwenden Sie die Wiederherstellung von NuGet-Paketen, um die fehlenden Dateien herunterzuladen. Weitere Informationen finden Sie unter "http://go.microsoft.com/fwlink/?LinkID=322105". Die fehlende Datei ist "{0}".</ErrorText>
     </PropertyGroup>
     <Error Condition="!Exists('..\packages\System.ValueTuple.4.6.1\build\net471\System.ValueTuple.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\System.ValueTuple.4.6.1\build\net471\System.ValueTuple.targets'))" />
-    <Error Condition="!Exists('..\packages\Unclassified.NetRevisionTask.0.4.3\build\Unclassified.NetRevisionTask.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Unclassified.NetRevisionTask.0.4.3\build\Unclassified.NetRevisionTask.props'))" />
-    <Error Condition="!Exists('..\packages\Unclassified.NetRevisionTask.0.4.3\build\Unclassified.NetRevisionTask.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Unclassified.NetRevisionTask.0.4.3\build\Unclassified.NetRevisionTask.targets'))" />
+    <Error Condition="!Exists('..\packages\Unclassified.NetRevisionTask.0.4.4\build\Unclassified.NetRevisionTask.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Unclassified.NetRevisionTask.0.4.4\build\Unclassified.NetRevisionTask.props'))" />
+    <Error Condition="!Exists('..\packages\Unclassified.NetRevisionTask.0.4.4\build\Unclassified.NetRevisionTask.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Unclassified.NetRevisionTask.0.4.4\build\Unclassified.NetRevisionTask.targets'))" />
   </Target>
   <Import Project="..\packages\System.ValueTuple.4.6.1\build\net471\System.ValueTuple.targets" Condition="Exists('..\packages\System.ValueTuple.4.6.1\build\net471\System.ValueTuple.targets')" />
-  <Import Project="..\packages\Unclassified.NetRevisionTask.0.4.3\build\Unclassified.NetRevisionTask.targets" Condition="Exists('..\packages\Unclassified.NetRevisionTask.0.4.3\build\Unclassified.NetRevisionTask.targets')" />
+  <Import Project="..\packages\Unclassified.NetRevisionTask.0.4.4\build\Unclassified.NetRevisionTask.targets" Condition="Exists('..\packages\Unclassified.NetRevisionTask.0.4.4\build\Unclassified.NetRevisionTask.targets')" />
 </Project>

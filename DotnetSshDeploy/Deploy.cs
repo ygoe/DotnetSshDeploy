@@ -1,11 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
+﻿using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using System.Threading;
-using System.Threading.Tasks;
-using fastJSON;
 using Renci.SshNet;
 using SshNet.Agent;
 
@@ -18,23 +13,21 @@ namespace DotnetSshDeploy
 		private bool quietMode;
 		private bool hideProgressMode;
 		private bool verboseMode;
-		private bool encryptPasswordMode;
 		private bool singleThread;
-		private string configFileName;
-		private string profileName;
-		private ConfigFile configFile;
-		private Profile activeProfile;
-		private ConnectionInfo connectionInfo;
-		private List<FileEntry> localFiles = new List<FileEntry>();
-		private List<FileEntry> remoteFiles = new List<FileEntry>();
-		private List<FileEntry> localOnlyFiles;
-		private List<FileEntry> remoteOnlyFiles;
-		private List<FileEntry> localModifiedFiles;
-		private List<FileEntry> filesToUpload;
-		private List<string> filesToDelete = new List<string>();
+		private string configFileName = "";
+		private string? profileName;
+		private ConfigFile? configFile;
+		private Profile? activeProfile;
+		private ConnectionInfo? connectionInfo;
+		private readonly List<FileEntry> localFiles = [];
+		private readonly List<FileEntry> remoteFiles = [];
+		private List<FileEntry> localOnlyFiles = [];
+		private List<FileEntry> remoteOnlyFiles = [];
+		private List<FileEntry> localModifiedFiles = [];
+		private List<FileEntry> filesToUpload = [];
+		private readonly List<string> filesToDelete = [];
 		private string tempUploadDirectory = "";
 		private bool profileChanged;
-		private string encryptedPasswordPrefix = "$$crypt$$";
 
 		#endregion Private data
 
@@ -85,12 +78,14 @@ namespace DotnetSshDeploy
 			FindConfigFile();
 			ReadConfigFile();
 			LoadProfile();
-			if (encryptPasswordMode)
-				return HandleEncryptPassword();
+			if (activeProfile == null)
+				throw new AppException("No profile specified and no default or single profile available.");
 			if (!quietMode)
 				ConsoleOutput($"Deploying to {activeProfile.UserName}@{activeProfile.HostName}:{activeProfile.RemotePath}");
 
 			InitializeConnectionInfo();
+			if (connectionInfo == null)
+				throw new AppException("No connectionInfo set.");   // Should never happen here
 			FindLocalFiles();
 
 			using (var sshClient = new SshClient(connectionInfo))
@@ -103,19 +98,19 @@ namespace DotnetSshDeploy
 					return 2;
 				if (profileChanged && !SaveProfile())
 					Console.Error.WriteLine("Warning: Profile data will be unchanged at next deployment.");
-				if (!filesToUpload.Any() && !filesToDelete.Any())
+				if (filesToUpload.Count == 0 && filesToDelete.Count == 0)
 				{
 					if (!quietMode)
 						ConsoleOutput("Remote already up-to-date.");
 					return 0;
 				}
 
-				RunSshCommands(sshClient, "pre-upload", activeProfile.Commands.PreUpload);
+				RunSshCommands(sshClient, "pre-upload", activeProfile.Commands?.PreUpload);
 				UploadFiles(sftpClient);
-				RunSshCommands(sshClient, "pre-install", activeProfile.Commands.PreInstall);
+				RunSshCommands(sshClient, "pre-install", activeProfile.Commands?.PreInstall);
 				DeleteFiles(sftpClient);
 				CopyUploadedFiles(sshClient);
-				RunSshCommands(sshClient, "post-install", activeProfile.Commands.PostInstall);
+				RunSshCommands(sshClient, "post-install", activeProfile.Commands?.PostInstall);
 			}
 			if (!quietMode)
 				ConsoleOutput($"Finished in {(DateTime.UtcNow - startTime).TotalSeconds:N2}s.");
@@ -127,7 +122,7 @@ namespace DotnetSshDeploy
 		private void ReadArgs(string[] args)
 		{
 			bool optionMode = true;
-			Action<string> nextArgHandler = null;   // NOTE: This can only handle a single next argument at a time
+			Action<string>? nextArgHandler = null;   // NOTE: This can only handle a single next argument at a time
 
 			foreach (string arg in args)
 			{
@@ -140,15 +135,12 @@ namespace DotnetSshDeploy
 				{
 					optionMode = false;
 				}
-				else if (optionMode && arg.StartsWith("-"))
+				else if (optionMode && arg.StartsWith('-'))
 				{
-					switch (arg.Substring(1))
+					switch (arg[1..])
 					{
 						case "c":
 							nextArgHandler = x => configFileName = x;
-							break;
-						case "e":
-							encryptPasswordMode = true;
 							break;
 						case "p":
 							hideProgressMode = true;
@@ -231,7 +223,7 @@ namespace DotnetSshDeploy
 
 			try
 			{
-				configFile = JSON.ToObject<ConfigFile>(json);
+				configFile = JsonSerializer.Deserialize(json, JsonContext.Default.ConfigFile);
 			}
 			catch (Exception ex)
 			{
@@ -243,25 +235,22 @@ namespace DotnetSshDeploy
 		{
 			if (string.IsNullOrWhiteSpace(profileName))
 			{
-				profileName = configFile.Profiles.FirstOrDefault(kvp => kvp.Value.IsDefault).Key;
+				profileName = configFile!.Profiles.FirstOrDefault(kvp => kvp.Value.IsDefault).Key;
 			}
-			if (string.IsNullOrWhiteSpace(profileName) && configFile.Profiles.Count == 1)
+			if (string.IsNullOrWhiteSpace(profileName) && configFile!.Profiles.Count == 1)
 			{
-				profileName = configFile.Profiles.Keys.First();
+				profileName = configFile!.Profiles.Keys.First();
 			}
 			if (string.IsNullOrWhiteSpace(profileName))
 			{
 				throw new AppException("No profile specified and no default or single profile available.");
 			}
 
-			if (!configFile.Profiles.TryGetValue(profileName, out activeProfile))
+			if (!configFile!.Profiles.TryGetValue(profileName, out activeProfile))
 			{
 				throw new AppException($"Profile \"{profileName}\" is not defined in config file: {configFileName}");
 			}
-			if (activeProfile.Commands == null)
-			{
-				activeProfile.Commands = new ProfileCommands();
-			}
+			activeProfile.Commands ??= new ProfileCommands();
 		}
 
 		private bool SaveProfile(bool throwOnError = false)
@@ -273,14 +262,7 @@ namespace DotnetSshDeploy
 			string json;
 			try
 			{
-				var jsonParams = new JSONParameters
-				{
-					FormatterIndentSpaces = 2,
-					SerializeToCamelCaseNames = true,
-					UseExtensions = false,
-					UseEscapedUnicode = false
-				};
-				json = JSON.ToNiceJSON(configFile, jsonParams);
+				json = JsonSerializer.Serialize(configFile!, JsonContext.Default.ConfigFile);
 				json = json.TrimEnd() + Environment.NewLine;
 			}
 			catch (Exception ex)
@@ -330,68 +312,17 @@ namespace DotnetSshDeploy
 			return true;
 		}
 
-		private int HandleEncryptPassword()
-		{
-#if !NETCORE
-			Console.Write("Password [" + (!string.IsNullOrEmpty(activeProfile.Password) ? "****" : "") + "] (space to delete): ");
-			string input = ReadLineMasked();
-			if (input == " ")
-				activeProfile.Password = "";
-			else if (input != "")
-				activeProfile.Password = encryptedPasswordPrefix + SshDeploy.CryptoHelper.EncryptWindows(input);
-			SaveProfile(throwOnError: true);
-			return 0;
-#else
-			throw new AppException("Encrypted passwords are not supported in this version.");
-#endif
-		}
-
-		private static string ReadLineMasked()
-		{
-			string input = "";
-			while (true)
-			{
-				var keyInfo = Console.ReadKey(true);
-				if (keyInfo.Key == ConsoleKey.Enter)
-				{
-					break;
-				}
-				else if (keyInfo.Key == ConsoleKey.Backspace)
-				{
-					if (input.Length > 0)
-					{
-						input = input.Substring(0, input.Length - 1);
-						Console.Write("\b \b");
-					}
-				}
-				else if (keyInfo.KeyChar != 0)
-				{
-					input += keyInfo.KeyChar;
-					Console.Write("*");
-				}
-			}
-			return input;
-		}
-
 		#endregion Configuration file methods
 
 		#region Connection methods
 
 		private void InitializeConnectionInfo()
 		{
-			int port = activeProfile.Port != 0 ? activeProfile.Port : 22;
+			int port = activeProfile!.Port != 0 ? activeProfile.Port : 22;
 			var authMethods = new List<AuthenticationMethod>();
 			if (!string.IsNullOrWhiteSpace(activeProfile.Password))
 			{
 				string password = activeProfile.Password;
-				if (password.StartsWith(encryptedPasswordPrefix))
-				{
-#if !NETCORE
-					password = SshDeploy.CryptoHelper.DecryptWindows(password.Substring(encryptedPasswordPrefix.Length));
-#else
-					throw new AppException("Encrypted passwords are not supported in this version.");
-#endif
-				}
 				authMethods.Add(new PasswordAuthenticationMethod(activeProfile.UserName, password));
 			}
 			if (!string.IsNullOrWhiteSpace(activeProfile.KeyFileName))
@@ -426,16 +357,22 @@ namespace DotnetSshDeploy
 			if (string.IsNullOrWhiteSpace(activeProfile.Password) &&
 				string.IsNullOrWhiteSpace(activeProfile.KeyFileName))
 			{
-				var agent = new SshAgent();
-				var keys = agent.RequestIdentities();
+				var sshAgent = new SshAgent();
+				var sshKeys = sshAgent.RequestIdentities();
 				if (verboseMode)
-					ConsoleOutput($"- Using {keys.Length} keys from SSH agent");
-				if (keys.Length == 0)
-					ConsoleOutput($"- No password or key file specified and found no keys in SSH agent, probably cannot authenticate");
-				authMethods.Add(new PrivateKeyAuthenticationMethod(activeProfile.UserName, keys));
+					ConsoleOutput($"- Using {sshKeys.Length} keys from SSH agent");
+
+				var puttyAgent = new Pageant();
+				var puttyKeys = puttyAgent.RequestIdentities();
+				if (verboseMode)
+					ConsoleOutput($"- Using {puttyKeys.Length} keys from Pageant");
+
+				if (sshKeys.Length == 0 && puttyKeys.Length == 0)
+					ConsoleOutput($"- No password or key file specified and found no keys in SSH agents, probably cannot authenticate");
+				authMethods.Add(new PrivateKeyAuthenticationMethod(activeProfile.UserName, [.. sshKeys, .. puttyKeys]));
 			}
 
-			connectionInfo = new ConnectionInfo(activeProfile.HostName, port, activeProfile.UserName, authMethods.ToArray());
+			connectionInfo = new ConnectionInfo(activeProfile.HostName, port, activeProfile.UserName, [.. authMethods]);
 		}
 
 		private void Connect(BaseClient client)
@@ -464,12 +401,12 @@ namespace DotnetSshDeploy
 		#region File scanning methods
 
 		private bool IsIgnoredLocalFile(string fileName) =>
-			IsIgnoredFile(fileName, activeProfile.IgnoredLocalFiles);
+			IsIgnoredFile(fileName, activeProfile?.IgnoredLocalFiles ?? []);
 
 		private bool IsIgnoredRemoteFile(string fileName) =>
-			IsIgnoredFile(fileName, activeProfile.IgnoredRemoteFiles);
+			IsIgnoredFile(fileName, activeProfile?.IgnoredRemoteFiles ?? []);
 
-		private bool IsIgnoredFile(string fileName, IEnumerable<string> ignoredList)
+		private static bool IsIgnoredFile(string fileName, IEnumerable<string> ignoredList)
 		{
 			if (ignoredList != null)
 			{
@@ -490,7 +427,7 @@ namespace DotnetSshDeploy
 			path = Environment.ExpandEnvironmentVariables(path);
 			if (!Path.IsPathRooted(path))
 			{
-				string configFileDir = Path.GetDirectoryName(Path.GetFullPath(configFileName));
+				string configFileDir = Path.GetDirectoryName(Path.GetFullPath(configFileName)) ?? "";
 				path = Path.Combine(configFileDir, path);
 			}
 			return path;
@@ -500,7 +437,7 @@ namespace DotnetSshDeploy
 		{
 			try
 			{
-				string path = Path.Combine(GetAbsolutePath(activeProfile.LocalPath), relativePath);
+				string path = Path.Combine(GetAbsolutePath(activeProfile!.LocalPath ?? ""), relativePath);
 
 				foreach (string file in Directory.GetDirectories(path))
 				{
@@ -521,7 +458,7 @@ namespace DotnetSshDeploy
 					localFiles.Add(new FileEntry { Name = relativeFile, UtcTime = fi.LastWriteTimeUtc, Length = fi.Length });
 				}
 			}
-			catch (Exception ex) when (!(ex is AppException))
+			catch (Exception ex) when (ex is not AppException)
 			{
 				throw new AppException($"Error scanning local files: {ex.Message}", ex);
 			}
@@ -531,7 +468,7 @@ namespace DotnetSshDeploy
 		{
 			try
 			{
-				sftpClient.ChangeDirectory(activeProfile.RemotePath);
+				sftpClient.ChangeDirectory(activeProfile!.RemotePath ?? "");
 			}
 			catch (Exception ex)
 			{
@@ -543,7 +480,7 @@ namespace DotnetSshDeploy
 		{
 			if (verboseMode)
 			{
-				ConsoleOutput($"- {Thread.CurrentThread.ManagedThreadId,2}> Scanning remote path: {relativePath}");
+				ConsoleOutput($"- {Environment.CurrentManagedThreadId,2}> Scanning remote path: {relativePath}");
 			}
 			try
 			{
@@ -576,7 +513,7 @@ namespace DotnetSshDeploy
 				}
 				tasks.ForEach(task => task.GetAwaiter().GetResult());
 			}
-			catch (Exception ex) when (!(ex is AppException))
+			catch (Exception ex) when (ex is not AppException)
 			{
 				throw new AppException($"Error scanning remote files: {ex.Message}", ex);
 			}
@@ -586,20 +523,13 @@ namespace DotnetSshDeploy
 				localFiles.Sort((a, b) => a.Name.CompareTo(b.Name));
 				remoteFiles.Sort((a, b) => a.Name.CompareTo(b.Name));
 
-				localOnlyFiles = localFiles
-					.Where(lf => !remoteFiles.Any(rf => rf.Name == lf.Name))
-					.ToList();
-				remoteOnlyFiles = remoteFiles
-					.Where(rf => !localFiles.Any(lf => lf.Name == rf.Name))
-					.ToList();
-				localModifiedFiles = localFiles
+				localOnlyFiles = [.. localFiles.Where(lf => !remoteFiles.Any(rf => rf.Name == lf.Name))];
+				remoteOnlyFiles = [.. remoteFiles.Where(rf => !localFiles.Any(lf => lf.Name == rf.Name))];
+				localModifiedFiles = [.. localFiles
 					.Where(lf =>
 						lf.Length != remoteFiles.FirstOrDefault(rf => rf.Name == lf.Name)?.Length ||
-						Math.Abs((lf.UtcTime - (remoteFiles.FirstOrDefault(rf => rf.Name == lf.Name)?.UtcTime ?? DateTime.MinValue)).TotalSeconds) > 2)
-					.ToList();
-				filesToUpload = localOnlyFiles
-					.Concat(localModifiedFiles)
-					.ToList();
+						Math.Abs((lf.UtcTime - (remoteFiles.FirstOrDefault(rf => rf.Name == lf.Name)?.UtcTime ?? DateTime.MinValue)).TotalSeconds) > 2)];
+				filesToUpload = [.. localOnlyFiles, .. localModifiedFiles];
 				if (verboseMode)
 				{
 					ConsoleOutput($"- {localOnlyFiles.Count} local-only, {remoteOnlyFiles.Count} remote-only, {localModifiedFiles.Count} locally modified files");
@@ -612,7 +542,7 @@ namespace DotnetSshDeploy
 		{
 			foreach (var file in remoteOnlyFiles.Where(f => !IsIgnoredRemoteFile(f.Name)))
 			{
-				bool isInDirectoryToDelete = filesToDelete.Any(f => f.EndsWith("/") && file.Name.StartsWith(f));
+				bool isInDirectoryToDelete = filesToDelete.Any(f => f.EndsWith('/') && file.Name.StartsWith(f));
 				if (isInDirectoryToDelete)
 				{
 					filesToDelete.Add(file.Name);
@@ -620,7 +550,7 @@ namespace DotnetSshDeploy
 				}
 
 				int subdirFilesCount = -1;
-				if (file.Name.EndsWith("/"))
+				if (file.Name.EndsWith('/'))
 				{
 					subdirFilesCount = remoteOnlyFiles.Count(f => f.Name.Length > file.Name.Length && f.Name.StartsWith(file.Name));
 				}
@@ -631,12 +561,12 @@ namespace DotnetSshDeploy
 				var remoteIgnoredFiles = remoteOnlyFiles
 					.Where(f => IsIgnoredRemoteFile(f.Name))
 					.ToList();
-				if (remoteIgnoredFiles.Any())
+				if (remoteIgnoredFiles.Count != 0)
 				{
 					ConsoleOutput("- Current remote-only ignored files:");
 					foreach (var remoteIgnoredFile in remoteIgnoredFiles)
 					{
-						if (remoteIgnoredFile.Name.EndsWith("/"))
+						if (remoteIgnoredFile.Name.EndsWith('/'))
 							ConsoleOutput($"  - {remoteIgnoredFile.Name}");
 						else
 							ConsoleOutput($"  - {remoteIgnoredFile.Name} ({remoteIgnoredFile.Length:N0} bytes)");
@@ -668,8 +598,8 @@ namespace DotnetSshDeploy
 						break;
 					case ConsoleKey.A:
 						Console.WriteLine(" a");
-						if (activeProfile.IgnoredRemoteFiles == null)
-							activeProfile.IgnoredRemoteFiles = new List<string>();
+						if (activeProfile!.IgnoredRemoteFiles == null)
+							activeProfile.IgnoredRemoteFiles = [];
 						activeProfile.IgnoredRemoteFiles.Add(file.Name);
 						profileChanged = true;
 						break;
@@ -696,7 +626,7 @@ namespace DotnetSshDeploy
 
 		private void UploadFiles(SftpClient sftpClient)
 		{
-			if (!filesToUpload.Any()) return;   // Nothing to do
+			if (filesToUpload.Count == 0) return;   // Nothing to do
 
 			tempUploadDirectory = "__upload" + (DateTime.UtcNow.Ticks / 10000);   // Milliseconds
 			uploadTotalBytes = filesToUpload.Sum(f => f.Length);
@@ -705,7 +635,7 @@ namespace DotnetSshDeploy
 				ConsoleOutput($"Uploading {filesToUpload.Count} files ({FormatByteCount(uploadTotalBytes)}) to {tempUploadDirectory}");
 			}
 			var createdDirectories = new HashSet<string>();
-			string localPath = GetAbsolutePath(activeProfile.LocalPath);
+			string localPath = GetAbsolutePath(activeProfile!.LocalPath ?? "");
 			uploadStartTime = DateTime.UtcNow;
 			var progressCts = new CancellationTokenSource();
 			var progressTask = Task.Run(() => ShowUploadProgress(progressCts.Token));
@@ -717,7 +647,7 @@ namespace DotnetSshDeploy
 					try
 					{
 						CreateDirectoryForFile(sftpClient, file, createdDirectories);
-						if (!file.Name.EndsWith("/"))
+						if (!file.Name.EndsWith('/'))
 						{
 							if (singleThread)
 							{
@@ -745,7 +675,7 @@ namespace DotnetSshDeploy
 							}
 						}
 					}
-					catch (Exception ex) when (!(ex is AppException))
+					catch (Exception ex) when (ex is not AppException)
 					{
 						throw new AppException($"Error uploading file \"{file.Name}\": {ex.Message}", ex);
 					}
@@ -787,7 +717,7 @@ namespace DotnetSshDeploy
 			{
 				lock (this)
 				{
-					ConsoleOutput($"- {Thread.CurrentThread.ManagedThreadId,2}> Uploading file {file.Name} ({file.Length:N0} bytes)");
+					ConsoleOutput($"- {Environment.CurrentManagedThreadId,2}> Uploading file {file.Name} ({file.Length:N0} bytes)");
 				}
 			}
 			long lastProgress = 0;
@@ -837,7 +767,14 @@ namespace DotnetSshDeploy
 						ConsoleOutputProgress($"{percent}% - {FormatByteCount(uploadedBytes)}/{FormatByteCount(uploadTotalBytes)} - {remainingStr}");
 					}
 				}
-				await Task.Delay(1000, cancellationToken).ContinueWith(task => { });   // Continuation avoids TaskCanceledException
+				try
+				{
+					await Task.Delay(1000, cancellationToken);
+				}
+				catch (OperationCanceledException)
+				{
+					break;
+				}
 			}
 
 			// Clear last progress output
@@ -846,7 +783,7 @@ namespace DotnetSshDeploy
 
 		private void DeleteFiles(SftpClient sftpClient)
 		{
-			if (!filesToDelete.Any()) return;   // Nothing to do
+			if (filesToDelete.Count == 0) return;   // Nothing to do
 
 			if (!quietMode)
 				ConsoleOutput($"Deleting {filesToDelete.Count} files ({filesToDelete.Sum(f => f.Length)} bytes)");
@@ -861,7 +798,7 @@ namespace DotnetSshDeploy
 					{
 						if (verboseMode)
 						{
-							if (file.EndsWith("/"))
+							if (file.EndsWith('/'))
 								ConsoleOutput($"- Deleting directory {file}");
 							else
 								ConsoleOutput($"- Deleting file {file} ({file.Length:N0} bytes)");
@@ -892,7 +829,7 @@ namespace DotnetSshDeploy
 							}));
 						}
 					}
-					catch (Exception ex) when (!(ex is AppException))
+					catch (Exception ex) when (ex is not AppException)
 					{
 						throw new AppException($"Error deleting file \"{file}\": {ex.Message}", ex);
 					}
@@ -904,20 +841,20 @@ namespace DotnetSshDeploy
 		private static int GetPathDirectoryDepth(string path)
 		{
 			int directoryDepth = path.Count(c => c == '/');
-			if (path.EndsWith("/"))
+			if (path.EndsWith('/'))
 				directoryDepth--;
 			return directoryDepth;
 		}
 
 		private void CopyUploadedFiles(SshClient sshClient)
 		{
-			if (filesToUpload.Any())
+			if (filesToUpload.Count != 0)
 			{
-				string commandText = $"cp -prvT \"{activeProfile.RemotePath}/{tempUploadDirectory}\" \"{activeProfile.RemotePath}\"";
-				if (!RunSshCommands(sshClient, "copy", new[] { commandText }, throwOnError: false, showName: false))
+				string commandText = $"cp -prvT \"{activeProfile!.RemotePath}/{tempUploadDirectory}\" \"{activeProfile.RemotePath}\"";
+				if (!RunSshCommands(sshClient, "copy", [commandText], throwOnError: false, showName: false))
 					throw new AppException("New files could not be copied.");
 				commandText = $"rm -r \"{activeProfile.RemotePath}/{tempUploadDirectory}\"";
-				if (!RunSshCommands(sshClient, "delete", new[] { commandText }, throwOnError: false, showName: false))
+				if (!RunSshCommands(sshClient, "delete", [commandText], throwOnError: false, showName: false))
 					Console.Error.WriteLine("Uploaded temporary files could not be deleted.");
 			}
 		}
@@ -926,11 +863,11 @@ namespace DotnetSshDeploy
 
 		#region Command execution methods
 
-		private bool RunSshCommands(SshClient client, string name, IEnumerable<string> commands, bool throwOnError = true, bool showName = true)
+		private bool RunSshCommands(SshClient client, string name, IEnumerable<string>? commands, bool throwOnError = true, bool showName = true)
 		{
 			if (commands?.Any() != true) return true;   // Nothing to do
 
-			string capitalisedName = name.Length > 1 ? name.Substring(0, 1).ToUpper() + name.Substring(1) : name.ToUpper();
+			string capitalisedName = name.Length > 1 ? string.Concat(name[..1].ToUpper(), name.AsSpan(1)) : name.ToUpper();
 			if (!client.IsConnected)
 				Connect(client);
 			if (!quietMode && showName || verboseMode)
@@ -1033,41 +970,51 @@ namespace DotnetSshDeploy
 
 	public class ConfigFile
 	{
-		public Dictionary<string, Profile> Profiles { get; set; }
+		public Dictionary<string, Profile> Profiles { get; set; } = [];
 	}
 
 	public class Profile
 	{
-		[JsonConditional]
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
 		public bool IsDefault { get; set; }
-		public string HostName { get; set; }
-		[JsonConditional]
+		public string? HostName { get; set; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
 		public int Port { get; set; }
-		public string UserName { get; set; }
-		[JsonConditional]
-		public string Password { get; set; }
-		[JsonConditional]
-		public string KeyFileName { get; set; }
-		[JsonConditional]
-		public string KeyFilePassphrase { get; set; }
-		public string LocalPath { get; set; }
-		public string RemotePath { get; set; }
-		[JsonConditional]
-		public List<string> IgnoredLocalFiles { get; set; }
-		[JsonConditional]
-		public List<string> IgnoredRemoteFiles { get; set; }
-		[JsonConditional]
-		public ProfileCommands Commands { get; set; }
+		public string? UserName { get; set; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public string? Password { get; set; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public string? KeyFileName { get; set; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public string? KeyFilePassphrase { get; set; }
+		public string? LocalPath { get; set; }
+		public string? RemotePath { get; set; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public List<string>? IgnoredLocalFiles { get; set; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public List<string>? IgnoredRemoteFiles { get; set; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public ProfileCommands? Commands { get; set; }
 	}
 
 	public class ProfileCommands
 	{
-		[JsonConditional]
-		public List<string> PreUpload { get; set; }
-		[JsonConditional]
-		public List<string> PreInstall { get; set; }
-		[JsonConditional]
-		public List<string> PostInstall { get; set; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public List<string>? PreUpload { get; set; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public List<string>? PreInstall { get; set; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public List<string>? PostInstall { get; set; }
+	}
+
+	[JsonSerializable(typeof(ConfigFile))]
+	internal partial class JsonContext : JsonSerializerContext
+	{
+		public static readonly JsonSerializerOptions DefaultOptions = new()
+		{
+			PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+			WriteIndented = true
+		};
 	}
 
 	#endregion Configuration file data structures
@@ -1076,7 +1023,7 @@ namespace DotnetSshDeploy
 
 	internal class FileEntry
 	{
-		public string Name { get; set; }
+		public required string Name { get; set; }
 		public DateTime UtcTime { get; set; }
 		public long Length { get; set; }
 	}

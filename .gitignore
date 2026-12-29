@@ -1,5 +1,5 @@
 # Project-specific files
-/SshDeploy/Renci.SshNet.dll.gz
+/SshDeploy/*.dll.gz
 
 # User-specific files
 .vs/

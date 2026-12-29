@@ -13,7 +13,8 @@ namespace SshDeploy
 			AppDomain.CurrentDomain.AssemblyResolve += (s, a) =>
 			{
 				string assemblyName = new AssemblyName(a.Name).Name;
-				if (assemblyName == "Renci.SshNet")
+				if (assemblyName == "Microsoft.Bcl.AsyncInterfaces" ||
+					assemblyName == "Renci.SshNet")
 				{
 					string resName = typeof(Program).Namespace + "." + assemblyName + ".dll.gz";
 					using (var resStream = Assembly.GetEntryAssembly().GetManifestResourceStream(resName))
