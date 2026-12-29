@@ -13,6 +13,9 @@ namespace DotnetSshDeploy
 
 		private const string EncryptedPasswordPrefix = "$$crypt$$";
 
+		/// <summary>The time to wait for an SSH agent. A running agent responds immediately.</summary>
+		private static readonly TimeSpan agentTimeout = TimeSpan.FromSeconds(1);
+
 		private bool quietMode;
 		private bool hideProgressMode;
 		private bool verboseMode;
@@ -435,23 +438,44 @@ namespace DotnetSshDeploy
 			if (string.IsNullOrWhiteSpace(activeProfile.Password) &&
 				string.IsNullOrWhiteSpace(activeProfile.KeyFileName))
 			{
-				var sshAgent = new SshAgent();
-				var sshKeys = sshAgent.RequestIdentities();
-				if (verboseMode)
-					ConsoleOutput($"- Using {sshKeys.Length} keys from SSH agent");
+				var keys = GetAgentKeys("SSH agent", () => new SshAgent(agentTimeout));
+				if (OperatingSystem.IsWindows())
+				{
+					keys.AddRange(GetAgentKeys("Pageant", () => new Pageant()));
+				}
+				// Both agents may provide the same keys. Servers count each one as a login attempt.
+				keys = [.. keys.DistinctBy(GetPublicKeyId)];
 
-				var puttyAgent = new Pageant();
-				var puttyKeys = puttyAgent.RequestIdentities();
-				if (verboseMode)
-					ConsoleOutput($"- Using {puttyKeys.Length} keys from Pageant");
-
-				if (sshKeys.Length == 0 && puttyKeys.Length == 0)
-					ConsoleOutput($"- No password or key file specified and found no keys in SSH agents, probably cannot authenticate");
-				authMethods.Add(new PrivateKeyAuthenticationMethod(activeProfile.UserName, [.. sshKeys, .. puttyKeys]));
+				if (keys.Count == 0)
+					throw new AppException("No password or key file specified and found no keys in a running SSH agent.");
+				authMethods.Add(new PrivateKeyAuthenticationMethod(activeProfile.UserName, [.. keys]));
 			}
 
 			connectionInfo = new ConnectionInfo(activeProfile.HostName!, port, activeProfile.UserName!, [.. authMethods]);
 		}
+
+		/// <summary>
+		/// Gets all keys from an SSH agent. An agent that is not running is skipped.
+		/// </summary>
+		private List<IPrivateKeySource> GetAgentKeys(string name, Func<SshAgent> createAgent)
+		{
+			try
+			{
+				var keys = createAgent().RequestIdentities();
+				if (verboseMode)
+					ConsoleOutput($"- Found {keys.Length} keys in {name}");
+				return [.. keys];
+			}
+			catch (Exception ex)
+			{
+				if (verboseMode)
+					ConsoleOutput($"- Skipping {name}, not available: {ex.Message}");
+				return [];
+			}
+		}
+
+		private static string GetPublicKeyId(IPrivateKeySource key) =>
+			Convert.ToBase64String(key.HostKeyAlgorithms.First().Data);
 
 		private void Connect(BaseClient client)
 		{
