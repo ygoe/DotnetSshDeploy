@@ -1,84 +1,186 @@
+# Documentation:
+# https://docs.microsoft.com/en-us/visualstudio/ide/editorconfig-code-style-settings-reference
+
 # Top-most EditorConfig file
 root = true
 
 [*]
-insert_final_newline = true
+charset = utf-8
 end_of_line = crlf
 indent_style = tab
+tab_width = 4
+indent_size = 4
+insert_final_newline = true
 
-[*.{cs,vb}]
-# Sort using and Import directives with System.* appearing first
+[*.{xml,slnx,csproj,targets,props,json,yml,yaml,lys}]
+indent_size = 2
+indent_style = space
+
+[*.cs]
+# IDE0065: Place using directives outside/before the namespace
+csharp_using_directive_placement = outside_namespace:warning
+
+# IDE0161: Use file-scoped namespaces
+csharp_style_namespace_declarations = file_scoped:warning
+
+# IMPORTS: Sort using and Import directives with System.* appearing first, without blank lines
 dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
 
-# Avoid "this." and "Me." if not necessary
+# IDE0003: Avoid "this." if not necessary
 dotnet_style_qualification_for_event = false:warning
 dotnet_style_qualification_for_field = false:warning
 dotnet_style_qualification_for_method = false:warning
 dotnet_style_qualification_for_property = false:warning
 
-# Use language keywords instead of framework type names for type references
+# IDE0049: Use language keywords instead of framework type names for type references
 dotnet_style_predefined_type_for_locals_parameters_members = true:warning
 dotnet_style_predefined_type_for_member_access = true:warning
 
-# Suggest more modern language features when available
-dotnet_style_coalesce_expression = true:suggestion
-dotnet_style_null_propagation = true:suggestion
+# IDE0040: Suggest explicit accessibility modifiers
+dotnet_style_require_accessibility_modifiers = always:suggestion
 
-# Name all constant fields using PascalCase
-dotnet_naming_rule.constant_fields_should_be_pascal_case.severity = suggestion
-dotnet_naming_rule.constant_fields_should_be_pascal_case.symbols = constant_fields
-dotnet_naming_rule.constant_fields_should_be_pascal_case.style = pascal_case_style
+# IDE0033, IDE0045, IDE0046: Suggest more modern language features when available
+dotnet_style_explicit_tuple_names = true:warning
+dotnet_style_prefer_conditional_expression_over_assignment = true:none
+dotnet_style_prefer_conditional_expression_over_return = true:none
+
+# IDE0047: Don't insist on arithmetic parentheses when they're obvious
+dotnet_style_parentheses_in_arithmetic_binary_operators = never_if_unnecessary
+
+# Keep binary operators at the end of a wrapped line (only guides Visual Studio's wrapping)
+dotnet_style_operator_placement_when_wrapping = end_of_line
+
+# IDE1006: Definitions
+dotnet_naming_symbols.types.applicable_kinds = class, struct, enum, delegate
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.type_parameters.applicable_kinds = type_parameter
+dotnet_naming_symbols.methods_properties.applicable_kinds = method, local_function, property
+dotnet_naming_symbols.public_symbols.applicable_kinds = field, event
+dotnet_naming_symbols.public_symbols.applicable_accessibilities = public
 dotnet_naming_symbols.constant_fields.applicable_kinds = field
 dotnet_naming_symbols.constant_fields.required_modifiers = const
+dotnet_naming_symbols.private_protected_internal_fields.applicable_kinds = field
+dotnet_naming_symbols.private_protected_internal_fields.applicable_accessibilities = private, protected, internal
+dotnet_naming_symbols.parameters_locals.applicable_kinds = parameter, local
 dotnet_naming_style.pascal_case_style.capitalization = pascal_case
+dotnet_naming_style.camel_case_style.capitalization = camel_case
+dotnet_naming_style.i_pascal_case_style.capitalization = pascal_case
+dotnet_naming_style.i_pascal_case_style.required_prefix = I
+dotnet_naming_style.t_pascal_case_style.capitalization = pascal_case
+dotnet_naming_style.t_pascal_case_style.required_prefix = T
 
-# Internal and private fields should be camelCase
-dotnet_naming_rule.camel_case_for_private_internal_fields.severity = suggestion
-dotnet_naming_rule.camel_case_for_private_internal_fields.symbols = private_internal_fields
-dotnet_naming_rule.camel_case_for_private_internal_fields.style = camel_case_underscore_style
-dotnet_naming_symbols.private_internal_fields.applicable_kinds = field
-dotnet_naming_symbols.private_internal_fields.applicable_accessibilities = private, internal
-dotnet_naming_style.camel_case_underscore_style.capitalization = camel_case
+# IDE1006: Name all types using PascalCase
+dotnet_naming_rule.types_must_be_capitalized.symbols = types
+dotnet_naming_rule.types_must_be_capitalized.style = pascal_case_style
+dotnet_naming_rule.types_must_be_capitalized.severity = warning
 
-[*.cs]
-# Only use "var" when it's obvious what the variable type is
+# IDE1006: Name interfaces using PascalCase with an I prefix
+dotnet_naming_rule.interfaces_must_begin_with_i.symbols = interfaces
+dotnet_naming_rule.interfaces_must_begin_with_i.style = i_pascal_case_style
+dotnet_naming_rule.interfaces_must_begin_with_i.severity = warning
+
+# IDE1006: Name type parameters using PascalCase with a T prefix
+dotnet_naming_rule.type_parameters_must_begin_with_t.symbols = type_parameters
+dotnet_naming_rule.type_parameters_must_begin_with_t.style = t_pascal_case_style
+dotnet_naming_rule.type_parameters_must_begin_with_t.severity = warning
+
+# IDE1006: Name all methods and properties using PascalCase
+dotnet_naming_rule.methods_properties_must_be_capitalized.symbols = methods_properties
+dotnet_naming_rule.methods_properties_must_be_capitalized.style = pascal_case_style
+dotnet_naming_rule.methods_properties_must_be_capitalized.severity = warning
+
+# IDE1006: Name all public members using PascalCase
+dotnet_naming_rule.public_members_must_be_capitalized.symbols = public_symbols
+dotnet_naming_rule.public_members_must_be_capitalized.style = pascal_case_style
+dotnet_naming_rule.public_members_must_be_capitalized.severity = warning
+
+# IDE1006: Name all constant fields using PascalCase
+dotnet_naming_rule.constant_fields_must_be_pascal_case.symbols = constant_fields
+dotnet_naming_rule.constant_fields_must_be_pascal_case.style = pascal_case_style
+dotnet_naming_rule.constant_fields_must_be_pascal_case.severity = suggestion
+
+# IDE1006: Name all private, protected and internal fields using camelCase
+dotnet_naming_rule.private_protected_internal_fields_must_be_camel_case.symbols = private_protected_internal_fields
+dotnet_naming_rule.private_protected_internal_fields_must_be_camel_case.style = camel_case_style
+dotnet_naming_rule.private_protected_internal_fields_must_be_camel_case.severity = warning
+
+# IDE1006: Name all parameters and locals using camelCase
+dotnet_naming_rule.parameters_locals_must_be_camel_case.symbols = parameters_locals
+dotnet_naming_rule.parameters_locals_must_be_camel_case.style = camel_case_style
+dotnet_naming_rule.parameters_locals_must_be_camel_case.severity = warning
+
+# CA1727: Name log message template placeholders in PascalCase
+dotnet_diagnostic.CA1727.severity = warning
+
+# SYSLIB1045: Don't suggest converting to GeneratedRegexAttribute
+dotnet_diagnostic.SYSLIB1045.severity = silent
+
+# SYSLIB1054: LibraryImportAttribute instead of DllImportAttribute requires allowing unsafe code
+dotnet_diagnostic.SYSLIB1054.severity = none
+
+# MSTEST0058: Report assertions in catch blocks, which pass silently when nothing is thrown
+dotnet_diagnostic.MSTEST0058.severity = warning
+
+# IDE0028: Don't always use collection initializers or expressions
+dotnet_style_collection_initializer = false
+
+# IDE0028, IDE0300-IDE0305: Don't suggest losing a copy of a collection (ToList) when it is needed
+dotnet_style_prefer_collection_expression = when_types_exactly_match
+
+# IDE0036: Suggest the default modifier order
+dotnet_diagnostic.IDE0036.severity = suggestion
+
+# IDE0005: Report unnecessary using directives
+dotnet_diagnostic.IDE0005.severity = suggestion
+
+# IDE0011: Don't insist on braces around single-line bodies
+csharp_prefer_braces = false
+
+# IDE0058: Don't require discarding unused expression values
+csharp_style_unused_value_expression_statement_preference = discard_variable:none
+
+# IDE0290: Don't suggest primary constructors
+csharp_style_prefer_primary_constructors = false
+
+# IDE0007, IDE0008: Only use "var" when it's obvious what the variable type is
 csharp_style_var_for_built_in_types = false:warning
 csharp_style_var_when_type_is_apparent = true:suggestion
-#csharp_style_var_elsewhere = false:suggestion
+csharp_style_var_elsewhere = false:none
 
-# Prefer method-like constructs to have a block body
+# IDE0042: Don't deconstruct variable declarations unnecessarily
+csharp_style_deconstructed_variable_declaration = false
+
+# IDE0021-IDE0027: Don't enforce block or expression bodies
 csharp_style_expression_bodied_methods = false:none
 csharp_style_expression_bodied_constructors = false:none
 csharp_style_expression_bodied_operators = false:none
-
-# Prefer property-like constructs to have an expression-body
 csharp_style_expression_bodied_properties = true:none
 csharp_style_expression_bodied_indexers = true:none
 csharp_style_expression_bodied_accessors = true:none
 
-# Suggest more modern language features when available
-csharp_style_pattern_matching_over_is_with_cast_check = true:suggestion
-csharp_style_pattern_matching_over_as_with_null_check = true:suggestion
-csharp_style_inlined_variable_declaration = true:suggestion
-csharp_style_throw_expression = true:suggestion
-csharp_style_conditional_delegate_call = true:suggestion
+# IDE2000: Avoid multiple blank lines
+dotnet_style_allow_multiple_blank_lines_experimental = false
+dotnet_diagnostic.IDE2000.severity = suggestion
 
-# Newline settings
+# IDE0055, WHITESPACE: Newline settings
 csharp_new_line_before_open_brace = all
 csharp_new_line_before_else = true
 csharp_new_line_before_catch = true
 csharp_new_line_before_finally = true
 csharp_new_line_before_members_in_object_initializers = true
 csharp_new_line_before_members_in_anonymous_types = true
+csharp_new_line_between_query_expression_clauses = true
 
-# Indentation preferences
+# IDE0055, WHITESPACE: Indentation preferences
 csharp_indent_block_contents = true
 csharp_indent_braces = false
 csharp_indent_case_contents = true
+csharp_indent_case_contents_when_block = true
 csharp_indent_switch_labels = true
-csharp_indent_labels = one_less
+csharp_indent_labels = one_less_than_current
 
-# Space preferences
+# IDE0055, WHITESPACE: Space preferences
 csharp_space_after_cast = false
 csharp_space_after_colon_in_inheritance_clause = true
 csharp_space_after_comma = true
@@ -86,7 +188,7 @@ csharp_space_after_dot = false
 csharp_space_after_keywords_in_control_flow_statements = true
 csharp_space_after_semicolon_in_for_statement = true
 csharp_space_around_binary_operators = before_and_after
-csharp_space_around_declaration_statements = do_not_ignore
+csharp_space_around_declaration_statements = false
 csharp_space_before_colon_in_inheritance_clause = true
 csharp_space_before_comma = false
 csharp_space_before_dot = false
@@ -99,9 +201,9 @@ csharp_space_between_method_call_parameter_list_parentheses = false
 csharp_space_between_method_declaration_empty_parameter_list_parentheses = false
 csharp_space_between_method_declaration_name_and_open_parenthesis = false
 csharp_space_between_method_declaration_parameter_list_parentheses = false
-csharp_space_between_parentheses = none
+csharp_space_between_parentheses = false
 csharp_space_between_square_brackets = false
 
-[*.{xml,csproj,targets,props,json}]
-indent_size = 2
-indent_style = space
+# IDE0055, WHITESPACE: Wrapping preferences
+csharp_preserve_single_line_blocks = true
+csharp_preserve_single_line_statements = true

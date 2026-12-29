@@ -1,12 +1,9 @@
-﻿using System;
+﻿namespace DotnetSshDeploy;
 
-namespace DotnetSshDeploy
+internal class Program
 {
-	class Program
+	private static int Main(string[] args)
 	{
-		static int Main(string[] args)
-		{
-			return new Deploy().Execute(args);
-		}
+		return new Deploy().Execute(args);
 	}
 }

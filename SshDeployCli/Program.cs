@@ -2,9 +2,9 @@
 
 namespace SshDeployCli;
 
-public class Program
+internal class Program
 {
-	public static int Main(string[] args)
+	private static int Main(string[] args)
 	{
 		return new Deploy().Execute(args);
 	}

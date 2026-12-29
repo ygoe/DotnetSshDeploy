@@ -203,7 +203,7 @@ The results are placed in the `release` directory: the NuGet package, the standa
 
 * The dotnet tool requires .NET 10 or later
 * The standalone program is a native executable and no longer needs the .NET Framework
-* Added support for keys from Pageant; SSH agents that are not running are skipped
+* Added support for keys from Pageant (and OpenSSH agent since 1.1.0); SSH agents that are not running are skipped
 * Encrypted passwords (`-e`) are also supported in the dotnet tool on Windows
 * Updated SSH.NET, which fixes known vulnerabilities
 
