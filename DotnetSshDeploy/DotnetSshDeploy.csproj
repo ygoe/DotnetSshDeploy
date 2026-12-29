@@ -8,7 +8,6 @@
     <Nullable>enable</Nullable>
     <AssemblyName>dotnet-ssh-deploy</AssemblyName>
 
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>ssh-deploy</ToolCommandName>
     <PackageId>Unclassified.DotnetSshDeploy</PackageId>
