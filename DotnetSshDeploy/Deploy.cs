@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Renci.SshNet;
@@ -223,11 +224,15 @@ namespace DotnetSshDeploy
 
 			try
 			{
-				configFile = JsonSerializer.Deserialize(json, JsonContext.Default.ConfigFile);
+				configFile = JsonSerializer.Deserialize(json, JsonContext.Config.ConfigFile);
 			}
 			catch (Exception ex)
 			{
 				throw new AppException($"Error parsing config file: {ex.Message}", ex);
+			}
+			if (configFile?.Profiles == null)
+			{
+				throw new AppException($"No profiles defined in config file: {configFileName}");
 			}
 		}
 
@@ -250,7 +255,14 @@ namespace DotnetSshDeploy
 			{
 				throw new AppException($"Profile \"{profileName}\" is not defined in config file: {configFileName}");
 			}
-			activeProfile.Commands ??= new ProfileCommands();
+			if (string.IsNullOrWhiteSpace(activeProfile.HostName))
+			{
+				throw new AppException($"No hostName specified in profile \"{profileName}\".");
+			}
+			if (string.IsNullOrWhiteSpace(activeProfile.UserName))
+			{
+				throw new AppException($"No userName specified in profile \"{profileName}\".");
+			}
 		}
 
 		private bool SaveProfile(bool throwOnError = false)
@@ -262,7 +274,7 @@ namespace DotnetSshDeploy
 			string json;
 			try
 			{
-				json = JsonSerializer.Serialize(configFile!, JsonContext.Default.ConfigFile);
+				json = JsonSerializer.Serialize(configFile!, JsonContext.Config.ConfigFile);
 				json = json.TrimEnd() + Environment.NewLine;
 			}
 			catch (Exception ex)
@@ -372,7 +384,7 @@ namespace DotnetSshDeploy
 				authMethods.Add(new PrivateKeyAuthenticationMethod(activeProfile.UserName, [.. sshKeys, .. puttyKeys]));
 			}
 
-			connectionInfo = new ConnectionInfo(activeProfile.HostName, port, activeProfile.UserName, [.. authMethods]);
+			connectionInfo = new ConnectionInfo(activeProfile.HostName!, port, activeProfile.UserName!, [.. authMethods]);
 		}
 
 		private void Connect(BaseClient client)
@@ -1010,11 +1022,21 @@ namespace DotnetSshDeploy
 	[JsonSerializable(typeof(ConfigFile))]
 	internal partial class JsonContext : JsonSerializerContext
 	{
-		public static readonly JsonSerializerOptions DefaultOptions = new()
+		/// <summary>
+		/// Gets the context for config files. Use this instead of <see cref="Default"/>, which knows
+		/// nothing about these options. Reading is as tolerant as in previous versions.
+		/// </summary>
+		public static JsonContext Config { get; } = new(new JsonSerializerOptions
 		{
 			PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-			WriteIndented = true
-		};
+			PropertyNameCaseInsensitive = true,
+			NumberHandling = JsonNumberHandling.AllowReadingFromString,
+			ReadCommentHandling = JsonCommentHandling.Skip,
+			AllowTrailingCommas = true,
+			WriteIndented = true,
+			// Keep non-ASCII characters readable, the file is never embedded in HTML
+			Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+		});
 	}
 
 	#endregion Configuration file data structures
